@@ -1270,7 +1270,7 @@ function openSettingsModal(): void {
 
     <div class="setting-row" style="flex-direction:column; align-items:stretch;">
       <div>
-        <h4>📱 Offline App (PWA)</h4>
+        <h4>📱 Offline App (PWA) <span style="font-size:0.75rem; font-weight:700; color:var(--ink-muted);">v${__APP_VERSION__}</span></h4>
         <p style="margin-top:3px;">${pwa.isStandalone() ? 'Installed on Home Screen ✓' : 'Add to Home Screen to launch offline anytime!'}</p>
         <p style="margin-top:2px;">💾 ${persistLabel}</p>
       </div>

@@ -1,6 +1,6 @@
 {
   "name": "nibblenest",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "NibbleNest — A cozy 100% offline creature-raising & snack-mixing PWA for kids.",
