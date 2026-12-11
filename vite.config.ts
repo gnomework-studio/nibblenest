@@ -32,10 +32,32 @@ function nibblenestOfflinePwaPlugin(): Plugin {
 
       const swSource = `/* Auto-generated offline service worker for NibbleNest */
 const CACHE_NAME = ${JSON.stringify(cacheName)};
+const CACHE_HASH = ${JSON.stringify(hash)};
+const APP_ID_MARKER = '<meta name="app-id" content="nibblenest"';
+const NAV_REFRESH_TIMEOUT_MS = 3000;
 const PRECACHE_PATHS = ${JSON.stringify(precacheUrls, null, 2)};
 
 function toScopedUrl(relPath) {
   return new URL(relPath, self.registration.scope).href;
+}
+
+async function fetchAndValidateNav(req) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), NAV_REFRESH_TIMEOUT_MS);
+  try {
+    const resp = await fetch(req, { signal: controller.signal, cache: 'no-cache' });
+    if (!resp || !resp.ok || resp.redirected) return null;
+    const copy = resp.clone();
+    const text = await resp.text();
+    if (!text.includes(APP_ID_MARKER)) return null;
+    const cache = await caches.open(CACHE_NAME);
+    await cache.put(toScopedUrl('./index.html'), copy.clone());
+    return copy;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 self.addEventListener('install', (event) => {
@@ -62,6 +84,12 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'GET_CACHE_INFO' && event.ports && event.ports[0]) {
+    event.ports[0].postMessage({ cacheName: CACHE_NAME, cacheHash: CACHE_HASH });
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -70,20 +98,16 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (req.mode === 'navigate') {
+    const refreshPromise = fetchAndValidateNav(req);
+    event.waitUntil(refreshPromise);
     event.respondWith(
-      fetch(req)
-        .then((resp) => {
-          if (resp && resp.ok) {
-            const copy = resp.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(toScopedUrl('./index.html'), copy));
-          }
-          return resp;
-        })
-        .catch(() =>
-          caches
-            .match(toScopedUrl('./index.html'))
-            .then((cached) => cached || caches.match(toScopedUrl('./'))),
-        ),
+      caches
+        .match(toScopedUrl('./index.html'))
+        .then((cached) => cached || caches.match(toScopedUrl('./')))
+        .then((cached) => {
+          if (cached) return cached;
+          return refreshPromise.then((fresh) => fresh || fetch(req));
+        }),
     );
     return;
   }

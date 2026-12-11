@@ -1270,9 +1270,12 @@ function openSettingsModal(): void {
 
     <div class="setting-row" style="flex-direction:column; align-items:stretch;">
       <div>
-        <h4>📱 Offline App (PWA) <span style="font-size:0.75rem; font-weight:700; color:var(--ink-muted);">v${__APP_VERSION__}</span></h4>
+        <h4>📱 Offline App (PWA)</h4>
         <p style="margin-top:3px;">${pwa.isStandalone() ? 'Installed on Home Screen ✓' : 'Add to Home Screen to launch offline anytime!'}</p>
         <p style="margin-top:2px;">💾 ${persistLabel}</p>
+        <p id="pwa-build-info" style="margin-top:5px; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:0.74rem; color:var(--ink-soft); background:var(--bg-soft); padding:4px 8px; border-radius:8px; display:inline-block;">
+          Build v${__APP_VERSION__} • SW cache: ${pwa.getCacheHash() ?? 'checking…'}
+        </p>
       </div>
       ${pwa.canInstall() ? `<button id="btn-pwa-install" class="primary-cta compact-btn" style="align-self:flex-start; margin-top:6px;">📲 Install NibbleNest</button>` : ''}
     </div>
@@ -1285,6 +1288,13 @@ function openSettingsModal(): void {
       <button id="btn-reset-save" class="secondary-cta compact-btn" style="color:#C2412D; border-color:#F2B8AD;">Reset</button>
     </div>
   `;
+
+  void pwa.refreshCacheHash().then((hash) => {
+    const infoEl = document.getElementById('pwa-build-info');
+    if (infoEl) {
+      infoEl.textContent = `Build v${__APP_VERSION__} • SW cache: ${hash ?? (import.meta.env.PROD ? 'not cached yet' : 'dev mode')}`;
+    }
+  });
 
   body.querySelector<HTMLButtonElement>('#set-sound')!.onclick = () => {
     state.soundOn = !state.soundOn;
